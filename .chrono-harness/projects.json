@@ -1,0 +1,176 @@
+{
+  "schema_version": 2,
+  "status": "active",
+  "owners": [
+    "host",
+    "installer",
+    "host-installation",
+    "cycle-generator",
+    "deficit-validator",
+    "cycle-archive",
+    "cycle-archive-tests",
+    "cycle-generator-tests"
+  ],
+  "projects": [],
+  "scripts": [
+    {
+      "id": "installer",
+      "language": "sh",
+      "path": ".chrono-harness/install-tools.sh",
+      "test_script": "host-installation",
+      "actions": {
+        "install": {
+          "operation": "install.host",
+          "tool": "mise",
+          "argv": [
+            "run",
+            "harness-setup"
+          ]
+        }
+      }
+    },
+    {
+      "id": "host-installation",
+      "language": "sh",
+      "path": ".chrono-harness/check-installation.sh",
+      "tests_for": "installer",
+      "actions": {
+        "execute": {
+          "operation": "verify.host-installation",
+          "tool": "sh",
+          "argv": [
+            ".chrono-harness/check-installation.sh"
+          ]
+        },
+        "verify-adapters": {
+          "operation": "verify.host-adapters",
+          "tool": "verus",
+          "argv": [
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+            "--num-threads",
+            "2",
+            "--output-json",
+            "--compile",
+            "--emit=link={operation_state}/verify.host-adapters.rlib,dep-info={operation_state}/verify.host-adapters.rlib.d",
+            ".chrono-harness/ci/host_adapters.rs",
+            "-o",
+            "{operation_state}/verify.host-adapters.rlib",
+            "-Zchecksum-hash-algorithm=sha256"
+          ],
+          "output_contract": {
+            "version": "0.2026.04.24.f8e1704",
+            "commit": "f8e17045c4ac17a02e566b8997070f2eecc255be"
+          }
+        }
+      }
+    },
+    {
+      "id": "cycle-generator",
+      "language": "python",
+      "path": "generate_data.py",
+      "test_script": "cycle-generator-tests",
+      "actions": {
+        "execute": {
+          "operation": "check.cycle-generator",
+          "tool": "python3",
+          "argv": [
+            "-B",
+            "generate_data.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "deficit-validator",
+      "language": "python",
+      "path": "validate_deficits.py",
+      "actions": {
+        "execute": {
+          "operation": "check.deficit-validator",
+          "tool": "uv",
+          "argv": [
+            "run",
+            "--no-project",
+            "--no-python-downloads",
+            "--python",
+            ">=3.10",
+            "--with",
+            "sympy==1.14.0",
+            "--with",
+            "mpmath==1.3.0",
+            "python",
+            "-B",
+            "validate_deficits.py"
+          ]
+        }
+      },
+      "test_script": "cycle-archive-tests"
+    },
+    {
+      "id": "cycle-archive-tests",
+      "language": "python",
+      "path": "tests/check_archive.py",
+      "tests_for": "deficit-validator",
+      "actions": {
+        "verify": {
+          "operation": "verify.cycle-archive",
+          "tool": "verus",
+          "argv": [
+            "--crate-type=lib",
+            "--no-cheating",
+            "--no-external-by-default",
+            "--num-threads",
+            "2",
+            "--output-json",
+            "--compile",
+            "--emit=link={operation_state}/verify.cycle-archive.rlib,dep-info={operation_state}/verify.cycle-archive.rlib.d",
+            "tests/cycle_contract.rs",
+            "-o",
+            "{operation_state}/verify.cycle-archive.rlib",
+            "-Zchecksum-hash-algorithm=sha256"
+          ],
+          "output_contract": {
+            "version": "0.2026.04.24.f8e1704",
+            "commit": "f8e17045c4ac17a02e566b8997070f2eecc255be"
+          }
+        },
+        "execute": {
+          "operation": "test.cycle-archive",
+          "tool": "uv",
+          "argv": [
+            "run",
+            "--no-project",
+            "--no-python-downloads",
+            "--python",
+            ">=3.10",
+            "--with",
+            "sympy==1.14.0",
+            "--with",
+            "mpmath==1.3.0",
+            "python",
+            "-B",
+            "tests/check_archive.py"
+          ]
+        }
+      }
+    },
+    {
+      "id": "cycle-generator-tests",
+      "language": "python",
+      "path": "tests/check_generator.py",
+      "tests_for": "cycle-generator",
+      "actions": {
+        "execute": {
+          "operation": "test.cycle-generator",
+          "tool": "python3",
+          "argv": [
+            "-B",
+            "tests/check_generator.py"
+          ]
+        }
+      }
+    }
+  ]
+}
